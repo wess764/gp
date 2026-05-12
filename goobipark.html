@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Goobi Park - Official App</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <!-- Tailwind Config for Custom Colors and Animations -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        goobi: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                            950: '#172554',
+                            accent: '#06b6d4', // Cyan
+                            warning: '#f59e0b',
+                            danger: '#ef4444',
+                            success: '#10b981'
+                        }
+                    },
+                    animation: {
+                        'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Base App Styles */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none; /* Prevent pull-to-refresh on mobile app feel */
+        }
+
+        /* Hide Scrollbars but keep functionality */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+        * { scrollbar-width: none; }
+
+        /* View Management */
+        .app-view { 
+            display: none; 
+            padding-bottom: 100px; /* Space for mobile nav */
+        }
+        .app-view.active { display: block; animation: slideUp 0.4s ease-out forwards; }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255,255,255,0.3);
+        }
+        .glass-dark {
+            background: rgba(30, 58, 138, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* Map Grid Styles */
+        .park-map {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(4, 100px);
+            gap: 12px;
+            padding: 16px;
+            background: #e2e8f0;
+            border-radius: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .map-zone {
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: white;
+            text-align: center;
+            padding: 8px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .map-zone:active { transform: scale(0.95); }
+        .zone-entrance { grid-column: 2; grid-row: 4; background: #64748b; }
+        .zone-thrill { grid-column: 1 / span 2; grid-row: 1 / span 2; background: #ef4444; }
+        .zone-water { grid-column: 3; grid-row: 1 / span 3; background: #0ea5e9; }
+        .zone-family { grid-column: 1; grid-row: 3 / span 2; background: #10b981; }
+
+        /* Toast Notifications */
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+            width: 90%;
+            max-width: 400px;
+        }
+        .toast {
+            background: white;
+            border-radius: 100px;
+            padding: 12px 24px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+            animation: slideDownToast 0.3s ease-out forwards;
+            pointer-events: auto;
+        }
+        @keyframes slideDownToast {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast.hide { animation: fadeOutToast 0.3s ease-in forwards; }
+        @keyframes fadeOutToast {
+            to { transform: translateY(-20px); opacity: 0; }
+        }
+
+        /* QR Scanner Animation */
+        .scan-line {
+            width: 100%;
+            height: 4px;
+            background: #06b6d4;
+            position: absolute;
+            top: 0;
+            left: 0;
+            box-shadow: 0 0 10px #06b6d4, 0 0 20px #06b6d4;
+            animation: scan 2s linear infinite;
+        }
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-goobi-accent selection:text-white">
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- Desktop Header -->
+    <header class="fixed top-0 w-full z-50 glass hidden md:block">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center cursor-pointer" onclick="app.navigate('home')">
+                <div class="w-10 h-10 bg-goobi-900 rounded-xl flex items-center justify-center mr-3 shadow-lg">
+                    <i class="ph-fill ph-ticket text-goobi-accent text-xl"></i>
+                </div>
+                <span class="text-2xl font-black tracking-tighter text-goobi-900">GOOBI<span class="text-goobi-accent">PARK</span></span>
+            </div>
+            <nav class="flex space-x-8 items-center">
+                <button onclick="app.navigate('home')" class="desktop-nav font-bold text-slate-500 hover:text-goobi-900 transition-colors" data-tab="home">Home</button>
+                <button onclick="app.navigate('rides')" class="desktop-nav font-bold text-slate-500 hover:text-goobi-900 transition-colors" data-tab="rides">Rides & Map</button>
+                <button onclick="app.navigate('dining')" class="desktop-nav font-bold text-slate-500 hover:text-goobi-900 transition-colors" data-tab="dining">Dining</button>
+                <button onclick="app.navigate('wallet')" class="desktop-nav font-bold text-slate-500 hover:text-goobi-900 transition-colors" data-tab="wallet">Wallet</button>
+                <button onclick="app.navigate('tickets')" class="bg-goobi-900 text-white px-6 py-2.5 rounded-full font-bold shadow-lg shadow-goobi-900/30 hover:-translate-y-1 transition-transform">Buy Tickets</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Mobile Header -->
+    <header class="fixed top-0 w-full z-50 glass md:hidden flex items-center justify-between px-4 h-16">
+        <div class="flex items-center">
+            <div class="w-8 h-8 bg-goobi-900 rounded-lg flex items-center justify-center mr-2">
+                <i class="ph-fill ph-ticket text-goobi-accent text-sm"></i>
+            </div>
+            <span class="text-lg font-black tracking-tighter text-goobi-900">GOOBI<span class="text-goobi-accent">PARK</span></span>
+        </div>
+        <div class="flex items-center space-x-3">
+            <button class="relative" onclick="app.navigate('wallet')">
+                <i class="ph ph-wallet text-2xl text-slate-700"></i>
+                <span id="mobile-wallet-badge" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center hidden">!</span>
+            </button>
+            <div class="w-8 h-8 bg-slate-200 rounded-full flex items-center justify-center border-2 border-white shadow-sm overflow-hidden">
+                <img src="https://placehold.co/100x100/1e3a8a/ffffff?text=U" alt="User" class="w-full h-full object-cover">
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="md:pt-24 pt-20 max-w-7xl mx-auto md:px-6 relative min-h-screen">
+
+        <!-- VIEW: HOME -->
+        <section id="view-home" class="app-view active px-4 md:px-0">
+            <!-- Personalized Greeting -->
+            <div class="mb-6">
+                <h1 class="text-3xl font-black text-goobi-950">Good Afternoon,</h1>
+                <p class="text-slate-500 font-medium">Ready for thrills today?</p>
+            </div>
+
+            <!-- Park Status Hero Card -->
+            <div class="bg-gradient-to-br from-goobi-900 to-goobi-800 rounded-3xl p-6 mb-8 text-white relative overflow-hidden shadow-xl shadow-goobi-900/20">
+                <div class="absolute top-0 right-0 w-64 h-64 bg-goobi-accent rounded-full mix-blend-screen filter blur-[80px] opacity-50 animate-pulse-slow"></div>
+                <div class="relative z-10">
+                    <div class="flex justify-between items-start mb-8">
+                        <div>
+                            <div class="flex items-center space-x-2 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-sm font-bold w-max mb-2 border border-white/10">
+                                <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                                <span>PARK OPEN</span>
+                            </div>
+                            <p class="text-goobi-100 font-medium text-sm">Closes at 10:00 PM</p>
+                        </div>
+                        <div class="text-right">
+                            <i class="ph-fill ph-sun text-4xl text-amber-300 mb-1"></i>
+                            <p class="font-bold text-lg">78°F</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-black/20 rounded-2xl p-4 backdrop-blur-sm border border-white/10">
+                        <div class="flex justify-between text-sm mb-2 font-medium text-goobi-100">
+                            <span>Park Capacity</span>
+                            <span>65%</span>
+                        </div>
+                        <div class="w-full bg-white/10 rounded-full h-2">
+                            <div class="bg-goobi-accent h-2 rounded-full" style="width: 65%"></div>
+                        </div>
+                        <p class="text-xs text-goobi-200 mt-2">Perfect weather. Short lines expected!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions Grid -->
+            <h2 class="text-lg font-bold text-slate-800 mb-4 px-1">Quick Actions</h2>
+            <div class="grid grid-cols-4 gap-4 mb-8">
+                <button onclick="app.navigate('tickets')" class="flex flex-col items-center justify-center bg-white p-4 rounded-2xl shadow-sm border border-slate-100 hover:border-goobi-400 transition-colors">
+                    <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mb-2">
+                        <i class="ph-fill ph-ticket text-2xl"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-700">Tickets</span>
+                </button>
+                <button onclick="app.navigate('rides')" class="flex flex-col items-center justify-center bg-white p-4 rounded-2xl shadow-sm border border-slate-100 hover:border-goobi-400 transition-colors">
+                    <div class="w-12 h-12 bg-orange-50 text-orange-600 rounded-full flex items-center justify-center mb-2">
+                        <i class="ph-fill ph-rocket-launch text-2xl"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-700">Rides</span>
+                </button>
+                <button onclick="app.navigate('dining')" class="flex flex-col items-center justify-center bg-white p-4 rounded-2xl shadow-sm border border-slate-100 hover:border-goobi-400 transition-colors">
+                    <div class="w-12 h-12 bg-green-50 text-green-600 rounded-full flex items-center justify-center mb-2">
+                        <i class="ph-fill ph-hamburger text-2xl"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-700">Dining</span>
+                </button>
+                <button onclick="app.navigate('wallet')" class="flex flex-col items-center justify-center bg-white p-4 rounded-2xl shadow-sm border border-slate-100 hover:border-goobi-400 transition-colors">
+                    <div class="w-12 h-12 bg-purple-50 text-purple-600 rounded-full flex items-center justify-center mb-2">
+                        <i class="ph-fill ph-wallet text-2xl"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-700">Passes</span>
+                </button>
+            </div>
+
+            <!-- Featured Ride -->
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden relative">
+                <div class="h-40 bg-slate-800 relative">
+                    <!-- Placeholder for ride image -->
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-900 to-transparent z-10"></div>
+                    <img src="https://images.unsplash.com/photo-1513889961551-628c1e5e2ee9?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Rollercoaster" class="w-full h-full object-cover opacity-60">
+                    <div class="absolute bottom-4 left-4 z-20">
+                        <span class="bg-red-500 text-white text-[10px] font-black px-2 py-1 rounded uppercase tracking-wider mb-2 inline-block">Featured</span>
+                        <h3 class="text-2xl font-black text-white">The Blue Behemoth</h3>
+                    </div>
+                </div>
+                <div class="p-5 flex justify-between items-center">
+                    <div>
+                        <p class="text-sm text-slate-500 font-medium">Hypercoaster • 54" Height</p>
+                    </div>
+                    <div class="text-right flex items-center bg-slate-50 px-3 py-2 rounded-xl">
+                        <i class="ph-fill ph-clock text-slate-400 mr-2"></i>
+                        <span class="font-bold text-goobi-900 text-lg" id="featured-wait-time">45 min</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: RIDES & MAP -->
+        <section id="view-rides" class="app-view px-4 md:px-0">
+            <div class="flex justify-between items-end mb-6">
+                <div>
+                    <h1 class="text-3xl font-black text-goobi-950">Explore</h1>
+                    <p class="text-slate-500 font-medium">Attractions & Wait Times</p>
+                </div>
+                <!-- Toggle Map/List -->
+                <div class="bg-slate-200 p-1 rounded-xl flex">
+                    <button id="toggle-list" onclick="app.toggleExplore('list')" class="px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-slate-800 shadow-sm transition-all">List</button>
+                    <button id="toggle-map" onclick="app.toggleExplore('map')" class="px-4 py-1.5 rounded-lg text-sm font-bold text-slate-500 hover:text-slate-800 transition-all">Map</button>
+                </div>
+            </div>
+
+            <!-- List View -->
+            <div id="explore-list">
+                <!-- Filters -->
+                <div class="flex space-x-2 overflow-x-auto pb-4 no-scrollbar mb-2">
+                    <button onclick="app.filterRides('All')" class="ride-filter whitespace-nowrap px-4 py-2 rounded-full bg-goobi-900 text-white font-bold text-sm" data-filter="All">All Rides</button>
+                    <button onclick="app.filterRides('Thrill')" class="ride-filter whitespace-nowrap px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-600 font-bold text-sm" data-filter="Thrill">Thrill</button>
+                    <button onclick="app.filterRides('Family')" class="ride-filter whitespace-nowrap px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-600 font-bold text-sm" data-filter="Family">Family</button>
+                    <button onclick="app.filterRides('Water')" class="ride-filter whitespace-nowrap px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-600 font-bold text-sm" data-filter="Water">Water</button>
+                </div>
+
+                <!-- Dynamic Ride List -->
+                <div id="ride-list-container" class="space-y-4">
+                    <!-- Injected via JS -->
+                </div>
+            </div>
+
+            <!-- Map View (Stylized CSS Grid Map) -->
+            <div id="explore-map" class="hidden animate-fade-in">
+                <div class="park-map shadow-inner">
+                    <div class="map-zone zone-thrill group">
+                        <i class="ph-fill ph-rocket-launch text-4xl mb-2 group-hover:animate-bounce"></i>
+                        <span>Thrill Zone</span>
+                        <div class="text-xs bg-black/30 px-2 py-1 rounded-full mt-2">4 Rides</div>
+                    </div>
+                    <div class="map-zone zone-water group">
+                        <i class="ph-fill ph-waves text-4xl mb-2 group-hover:animate-bounce"></i>
+                        <span>Water Park</span>
+                        <div class="text-xs bg-black/30 px-2 py-1 rounded-full mt-2">Opens 11AM</div>
+                    </div>
+                    <div class="map-zone zone-family group">
+                        <i class="ph-fill ph-horse text-4xl mb-2 group-hover:animate-bounce"></i>
+                        <span>Family Land</span>
+                        <div class="text-xs bg-black/30 px-2 py-1 rounded-full mt-2">2 Rides</div>
+                    </div>
+                    <div class="map-zone zone-entrance flex-col justify-end pb-4 relative overflow-hidden">
+                        <div class="absolute top-2 w-full text-center text-[10px] font-black uppercase text-slate-300">Entrance</div>
+                        <i class="ph-fill ph-storefront text-2xl"></i>
+                    </div>
+                    <!-- Path lines -->
+                    <div class="absolute inset-0 pointer-events-none" style="background-image: radial-gradient(#94a3b8 2px, transparent 2px); background-size: 20px 20px; opacity: 0.2; z-index: 0;"></div>
+                </div>
+                <div class="mt-4 p-4 bg-blue-50 text-blue-800 rounded-xl flex items-center border border-blue-100">
+                    <i class="ph-fill ph-info mr-3 text-xl"></i>
+                    <p class="text-sm font-medium">Tap a zone on the map to see attractions and walking times.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: DINING -->
+        <section id="view-dining" class="app-view px-4 md:px-0">
+            <div class="mb-6">
+                <h1 class="text-3xl font-black text-goobi-950">Dining</h1>
+                <p class="text-slate-500 font-medium">Skip the line with Mobile Order</p>
+            </div>
+
+            <!-- Categories -->
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 relative overflow-hidden group cursor-pointer" onclick="app.showToast('Viewing Burgers & Grill', 'info')">
+                    <i class="ph-fill ph-hamburger text-4xl text-amber-500 mb-2 transition-transform group-hover:scale-110"></i>
+                    <h3 class="font-bold text-slate-800">Burgers & Grill</h3>
+                    <p class="text-xs text-slate-500">3 Locations</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 relative overflow-hidden group cursor-pointer" onclick="app.showToast('Viewing Sweets', 'info')">
+                    <i class="ph-fill ph-ice-cream text-4xl text-pink-500 mb-2 transition-transform group-hover:scale-110"></i>
+                    <h3 class="font-bold text-slate-800">Sweets & Treats</h3>
+                    <p class="text-xs text-slate-500">2 Locations</p>
+                </div>
+            </div>
+
+            <h2 class="text-lg font-bold text-slate-800 mb-4 px-1">Popular Right Now</h2>
+            <div class="space-y-4">
+                <!-- Food Item 1 -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="w-16 h-16 bg-slate-100 rounded-xl mr-4 flex items-center justify-center text-3xl">🍔</div>
+                        <div>
+                            <h4 class="font-bold text-slate-800">Goobi Double Smash</h4>
+                            <p class="text-xs text-slate-500 mb-1">Coaster Cafe • 5 min prep</p>
+                            <p class="font-black text-goobi-600">$14.99</p>
+                        </div>
+                    </div>
+                    <button onclick="app.addToCart('Goobi Double Smash', 14.99)" class="w-10 h-10 bg-slate-50 rounded-full flex items-center justify-center border border-slate-200 text-goobi-600 hover:bg-goobi-50 transition-colors">
+                        <i class="ph-bold ph-plus text-lg"></i>
+                    </button>
+                </div>
+                <!-- Food Item 2 -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="w-16 h-16 bg-slate-100 rounded-xl mr-4 flex items-center justify-center text-3xl">🥤</div>
+                        <div>
+                            <h4 class="font-bold text-slate-800">Souvenir Drink Cup</h4>
+                            <p class="text-xs text-slate-500 mb-1">Free refills all day</p>
+                            <p class="font-black text-goobi-600">$19.99</p>
+                        </div>
+                    </div>
+                    <button onclick="app.addToCart('Souvenir Drink Cup', 19.99)" class="w-10 h-10 bg-slate-50 rounded-full flex items-center justify-center border border-slate-200 text-goobi-600 hover:bg-goobi-50 transition-colors">
+                        <i class="ph-bold ph-plus text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Floating Cart Summary -->
+            <div id="dining-cart" class="fixed bottom-24 left-4 right-4 md:left-auto md:right-8 md:bottom-8 md:w-80 bg-goobi-900 text-white p-4 rounded-2xl shadow-2xl flex justify-between items-center transform translate-y-32 transition-transform duration-300">
+                <div class="flex items-center">
+                    <div class="bg-white/20 w-10 h-10 rounded-full flex items-center justify-center mr-3 relative">
+                        <i class="ph-bold ph-shopping-bag text-lg"></i>
+                        <span id="cart-count" class="absolute -top-1 -right-1 bg-goobi-accent w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center text-goobi-950">0</span>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-goobi-200">Total Estimate</p>
+                        <p id="cart-total" class="font-bold">$0.00</p>
+                    </div>
+                </div>
+                <button onclick="app.checkoutDining()" class="bg-goobi-accent text-goobi-950 px-4 py-2 rounded-xl font-bold text-sm">Checkout</button>
+            </div>
+        </section>
+
+        <!-- VIEW: TICKETS -->
+        <section id="view-tickets" class="app-view px-4 md:px-0 max-w-2xl mx-auto">
+            <div class="mb-6 text-center">
+                <h1 class="text-3xl font-black text-goobi-950">Admissions</h1>
+                <p class="text-slate-500 font-medium">Select your passes below.</p>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden relative min-h-[500px]">
+                
+                <!-- Ticket Progress -->
+                <div class="absolute top-0 left-0 w-full flex h-1 bg-slate-100 z-20">
+                    <div id="tick-prog" class="h-full bg-goobi-500 w-1/3 transition-all duration-300"></div>
+                </div>
+
+                <!-- STEP 1: SELECT -->
+                <div id="t-step-1" class="absolute inset-0 p-6 bg-white z-10 transition-transform duration-300 overflow-y-auto pb-24">
+                    <h3 class="font-bold text-lg mb-4 text-slate-800">Select Date</h3>
+                    <input type="date" id="t-date" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl mb-8 font-medium outline-none focus:border-goobi-500 focus:ring-2 focus:ring-goobi-500/20" onchange="app.checkTicketStep1()">
+
+                    <h3 class="font-bold text-lg mb-4 text-slate-800">Select Passes</h3>
+                    <div class="space-y-4 mb-8">
+                        <!-- General -->
+                        <div class="flex items-center justify-between p-4 border border-slate-200 rounded-2xl">
+                            <div>
+                                <h4 class="font-bold text-slate-800">Daily Admission</h4>
+                                <p class="text-sm text-slate-500">$65.00/ea</p>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <button onclick="app.updateTicketQty('gen', -1)" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex justify-center items-center">-</button>
+                                <span id="qty-gen" class="font-black w-4 text-center">0</span>
+                                <button onclick="app.updateTicketQty('gen', 1)" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex justify-center items-center">+</button>
+                            </div>
+                        </div>
+                        <!-- Fast Pass -->
+                        <div class="flex items-center justify-between p-4 border border-goobi-200 bg-goobi-50 rounded-2xl">
+                            <div>
+                                <h4 class="font-bold text-goobi-900 flex items-center">Fast Pass <i class="ph-fill ph-lightning ml-1 text-amber-500"></i></h4>
+                                <p class="text-sm text-goobi-600">$120.00/ea</p>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <button onclick="app.updateTicketQty('fast', -1)" class="w-8 h-8 rounded-full bg-white text-slate-600 font-bold shadow-sm flex justify-center items-center">-</button>
+                                <span id="qty-fast" class="font-black w-4 text-center">0</span>
+                                <button onclick="app.updateTicketQty('fast', 1)" class="w-8 h-8 rounded-full bg-white text-slate-600 font-bold shadow-sm flex justify-center items-center">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sticky Bottom bar for step 1 -->
+                    <div class="absolute bottom-0 left-0 w-full p-4 bg-white border-t border-slate-100 flex justify-between items-center">
+                        <div>
+                            <p class="text-xs text-slate-500">Total Due</p>
+                            <p class="text-2xl font-black text-slate-800" id="t-total">$0</p>
+                        </div>
+                        <button id="btn-next-t" disabled onclick="app.goToTicketStep(2)" class="bg-goobi-900 text-white px-8 py-3 rounded-xl font-bold disabled:bg-slate-200 disabled:text-slate-400 transition-colors">Continue</button>
+                    </div>
+                </div>
+
+                <!-- STEP 2: SECURE CHECKOUT -->
+                <div id="t-step-2" class="absolute inset-0 p-6 bg-slate-50 z-20 translate-x-full transition-transform duration-300 overflow-y-auto">
+                    <!-- Timer Banner -->
+                    <div class="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between mb-6">
+                        <div class="flex items-center text-red-800">
+                            <i class="ph-fill ph-clock text-xl mr-2 animate-pulse"></i>
+                            <span class="text-sm font-bold">Cart expires in</span>
+                        </div>
+                        <div id="t-timer" class="font-mono text-xl font-black text-red-600">10:00</div>
+                    </div>
+
+                    <h3 class="font-bold text-lg mb-4 text-slate-800">Bot Verification</h3>
+                    <p class="text-sm text-slate-600 mb-4">Due to high demand, please verify you are human by typing the phrase below exactly as shown.</p>
+                    
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 mb-4 text-center select-none shadow-inner">
+                        <p class="font-mono text-goobi-800 font-black tracking-wide text-lg" id="t-phrase-target">Goobi Thrills 2026</p>
+                    </div>
+
+                    <input type="text" id="t-phrase-input" placeholder="Type phrase here..." oninput="app.checkSecurityPhrase()" class="w-full p-4 bg-white border-2 border-slate-200 rounded-xl mb-8 font-mono outline-none focus:border-goobi-500 focus:ring-2 focus:ring-goobi-500/20" autocomplete="off" spellcheck="false">
+
+                    <button id="btn-pay" disabled onclick="app.processPayment()" class="w-full bg-slate-200 text-slate-400 py-4 rounded-xl font-bold text-lg transition-all flex justify-center items-center">
+                        <i class="ph-bold ph-lock mr-2" id="pay-icon"></i>
+                        <span id="pay-text">Verify to Pay</span>
+                    </button>
+                    <button onclick="app.goToTicketStep(1)" class="w-full text-center mt-4 text-slate-500 text-sm font-bold">Back</button>
+                </div>
+
+                <!-- STEP 3: SUCCESS -->
+                <div id="t-step-3" class="absolute inset-0 p-8 bg-goobi-600 text-white z-30 translate-x-full transition-transform duration-300 flex flex-col items-center justify-center text-center">
+                    <div class="w-20 h-20 bg-white rounded-full flex items-center justify-center text-goobi-600 mb-6 shadow-2xl scale-0" id="success-icon">
+                        <i class="ph-bold ph-check text-4xl"></i>
+                    </div>
+                    <h2 class="text-3xl font-black mb-2">You're Going!</h2>
+                    <p class="text-goobi-100 mb-8">Tickets have been added to your digital wallet.</p>
+                    <button onclick="app.navigate('wallet')" class="bg-white text-goobi-900 px-8 py-4 rounded-xl font-black w-full shadow-lg hover:scale-105 transition-transform">
+                        View Wallet
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: WALLET -->
+        <section id="view-wallet" class="app-view px-4 md:px-0 max-w-lg mx-auto">
+            <div class="mb-6 flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-black text-goobi-950">Digital Wallet</h1>
+                    <p class="text-slate-500 font-medium">Scan passes at the gate</p>
+                </div>
+                <i class="ph-fill ph-wallet text-4xl text-slate-300"></i>
+            </div>
+
+            <div id="wallet-empty" class="text-center py-20 bg-white rounded-3xl border border-slate-100 shadow-sm">
+                <i class="ph-fill ph-ticket text-6xl text-slate-200 mb-4"></i>
+                <h3 class="text-xl font-bold text-slate-700">No active passes</h3>
+                <p class="text-slate-500 mt-2 mb-6">Buy tickets to see them here.</p>
+                <button onclick="app.navigate('tickets')" class="text-goobi-600 font-bold hover:underline">Go to Ticket Center</button>
+            </div>
+
+            <div id="wallet-passes" class="space-y-6 hidden animate-fade-in">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="fixed bottom-0 w-full glass pb-safe pt-2 px-6 flex justify-between items-center md:hidden z-50 border-t border-slate-200/50 rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
+        <button onclick="app.navigate('home')" class="mobile-nav flex flex-col items-center p-2 text-slate-400 hover:text-goobi-900 transition-colors w-16" data-tab="home">
+            <i class="ph-fill ph-house text-2xl mb-1 transition-transform"></i>
+            <span class="text-[10px] font-bold">Home</span>
+        </button>
+        <button onclick="app.navigate('rides')" class="mobile-nav flex flex-col items-center p-2 text-slate-400 hover:text-goobi-900 transition-colors w-16" data-tab="rides">
+            <i class="ph-fill ph-map-pin text-2xl mb-1 transition-transform"></i>
+            <span class="text-[10px] font-bold">Map</span>
+        </button>
+        <div class="relative -top-6">
+            <button onclick="app.navigate('tickets')" class="mobile-nav flex flex-col items-center justify-center w-16 h-16 bg-goobi-900 text-white rounded-full shadow-[0_10px_25px_rgba(30,58,138,0.4)] border-4 border-white transform hover:scale-105 transition-all" data-tab="tickets">
+                <i class="ph-fill ph-ticket text-2xl"></i>
+            </button>
+        </div>
+        <button onclick="app.navigate('dining')" class="mobile-nav flex flex-col items-center p-2 text-slate-400 hover:text-goobi-900 transition-colors w-16" data-tab="dining">
+            <i class="ph-fill ph-hamburger text-2xl mb-1 transition-transform"></i>
+            <span class="text-[10px] font-bold">Dining</span>
+        </button>
+        <button onclick="app.navigate('wallet')" class="mobile-nav flex flex-col items-center p-2 text-slate-400 hover:text-goobi-900 transition-colors w-16" data-tab="wallet">
+            <i class="ph-fill ph-wallet text-2xl mb-1 transition-transform"></i>
+            <span class="text-[10px] font-bold">Wallet</span>
+        </button>
+    </nav>
+
+    <script>
+        // --- DATA & STATE ---
+        const RIDES_DATA = [
+            { id: 1, name: "The Blue Behemoth", zone: "Thrill", type: "Hypercoaster", wait: 45, status: "Open" },
+            { id: 2, name: "Goobi's Revenge", zone: "Thrill", type: "Drop Tower", wait: 20, status: "Open" },
+            { id: 3, name: "Sapphire Rapids", zone: "Water", type: "Log Flume", wait: 0, status: "Closed" },
+            { id: 4, name: "Cobalt Cruiser", zone: "Family", type: "Car Ride", wait: 10, status: "Open" },
+            { id: 5, name: "Cyclone Spin", zone: "Thrill", type: "Pendulum", wait: 35, status: "Open" },
+            { id: 6, name: "Little Dipper", zone: "Family", type: "Kiddie Coaster", wait: 5, status: "Open" }
+        ];
+
+        const state = {
+            currentView: 'home',
+            exploreMode: 'list', // list or map
+            rides: [...RIDES_DATA],
+            diningCart: { items: [], total: 0 },
+            tickets: {
+                date: '',
+                gen: 0, fast: 0,
+                prices: { gen: 65, fast: 120 }
+            },
+            checkout: {
+                timer: null,
+                timeLeft: 600,
+                phrase: 'Goobi Thrills 2026'
+            },
+            wallet: [] // Holds purchased tickets
+        };
+
+        // --- CORE APPLICATION OBJECT ---
+        const app = {
+            
+            // Initialization
+            init() {
+                this.renderRides('All');
+                this.startWaitTimeSimulator();
+                this.updateNavUI();
+                
+                // Set min date for ticket input to today
+                document.getElementById('t-date').min = new Date().toISOString().split('T')[0];
+            },
+
+            // Navigation
+            navigate(viewId) {
+                // Hide all views
+                document.querySelectorAll('.app-view').forEach(el => {
+                    el.classList.remove('active');
+                    // Reset animation
+                    el.style.animation = 'none';
+                    el.offsetHeight; /* trigger reflow */
+                    el.style.animation = null; 
+                });
+                
+                // Show target
+                document.getElementById(`view-${viewId}`).classList.add('active');
+                state.currentView = viewId;
+                
+                this.updateNavUI();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+
+                // Specific view logic
+                if (viewId === 'wallet') this.renderWallet();
+            },
+
+            updateNavUI() {
+                // Mobile nav
+                document.querySelectorAll('.mobile-nav').forEach(btn => {
+                    if(btn.dataset.tab === state.currentView) {
+                        btn.classList.replace('text-slate-400', 'text-goobi-900');
+                        const icon = btn.querySelector('i');
+                        if(icon && btn.dataset.tab !== 'tickets') icon.classList.add('-translate-y-1', 'text-goobi-accent');
+                    } else {
+                        btn.classList.replace('text-goobi-900', 'text-slate-400');
+                        const icon = btn.querySelector('i');
+                        if(icon) icon.classList.remove('-translate-y-1', 'text-goobi-accent');
+                    }
+                });
+
+                // Desktop nav
+                document.querySelectorAll('.desktop-nav').forEach(btn => {
+                    if(btn.dataset.tab === state.currentView) {
+                        btn.classList.add('text-goobi-900', 'border-b-2', 'border-goobi-accent');
+                    } else {
+                        btn.classList.remove('text-goobi-900', 'border-b-2', 'border-goobi-accent');
+                    }
+                });
+            },
+
+            // Notification System (Replaces Alert)
+            showToast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = 'toast';
+                
+                let icon = '';
+                if(type === 'success') icon = '<div class="w-6 h-6 bg-green-100 text-green-500 rounded-full flex items-center justify-center"><i class="ph-bold ph-check"></i></div>';
+                else if(type === 'error') icon = '<div class="w-6 h-6 bg-red-100 text-red-500 rounded-full flex items-center justify-center"><i class="ph-bold ph-x"></i></div>';
+                else icon = '<div class="w-6 h-6 bg-blue-100 text-blue-500 rounded-full flex items-center justify-center"><i class="ph-bold ph-info"></i></div>';
+
+                toast.innerHTML = `${icon} <span class="text-sm text-slate-800">${message}</span>`;
+                
+                container.appendChild(toast);
+
+                // Auto remove
+                setTimeout(() => {
+                    toast.classList.add('hide');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            },
+
+            // --- RIDES & MAP LOGIC ---
+            toggleExplore(mode) {
+                state.exploreMode = mode;
+                const btnList = document.getElementById('toggle-list');
+                const btnMap = document.getElementById('toggle-map');
+                const vList = document.getElementById('explore-list');
+                const vMap = document.getElementById('explore-map');
+
+                if (mode === 'list') {
+                    btnList.className = 'px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-slate-800 shadow-sm transition-all';
+                    btnMap.className = 'px-4 py-1.5 rounded-lg text-sm font-bold text-slate-500 hover:text-slate-800 transition-all';
+                    vList.classList.remove('hidden');
+                    vMap.classList.add('hidden');
+                } else {
+                    btnMap.className = 'px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-slate-800 shadow-sm transition-all';
+                    btnList.className = 'px-4 py-1.5 rounded-lg text-sm font-bold text-slate-500 hover:text-slate-800 transition-all';
+                    vMap.classList.remove('hidden');
+                    vList.classList.add('hidden');
+                }
+            },
+
+            filterRides(filterStr) {
+                // Update UI buttons
+                document.querySelectorAll('.ride-filter').forEach(btn => {
+                    if(btn.dataset.filter === filterStr) {
+                        btn.className = "ride-filter whitespace-nowrap px-4 py-2 rounded-full bg-goobi-900 text-white font-bold text-sm transition-all";
+                    } else {
+                        btn.className = "ride-filter whitespace-nowrap px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-600 font-bold text-sm transition-all";
+                    }
+                });
+                this.renderRides(filterStr);
+            },
+
+            renderRides(filterStr) {
+                const container = document.getElementById('ride-list-container');
+                container.innerHTML = '';
+                
+                const filtered = state.rides.filter(r => filterStr === 'All' || r.zone === filterStr);
+                
+                filtered.forEach(ride => {
+                    const isOpen = ride.status === 'Open';
+                    const statusDot = isOpen ? '<div class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>' : '<div class="w-2 h-2 bg-red-500 rounded-full mr-2"></div>';
+                    const waitText = isOpen ? `<span class="font-black text-xl text-slate-800">${ride.wait}</span><span class="text-xs text-slate-500 ml-1">min</span>` : `<span class="font-bold text-slate-400">Closed</span>`;
+                    
+                    container.innerHTML += `
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center transform transition-transform hover:scale-[1.02]">
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-lg">${ride.name}</h4>
+                                <div class="flex items-center mt-1">
+                                    ${statusDot}
+                                    <span class="text-xs text-slate-500 font-medium">${ride.type} • ${ride.zone} Zone</span>
+                                </div>
+                            </div>
+                            <div class="text-right flex flex-col items-end">
+                                <div class="bg-slate-50 border border-slate-100 px-3 py-1.5 rounded-xl flex items-baseline justify-center min-w-[70px]">
+                                    ${waitText}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            },
+
+            // The Simulation Engine
+            startWaitTimeSimulator() {
+                setInterval(() => {
+                    // Randomly change 1 ride's wait time slightly
+                    const targetIdx = Math.floor(Math.random() * state.rides.length);
+                    if(state.rides[targetIdx].status === 'Open') {
+                        const change = Math.floor(Math.random() * 11) - 5; // -5 to +5
+                        state.rides[targetIdx].wait = Math.max(5, state.rides[targetIdx].wait + change);
+                        
+                        // Update featured ride if it's the Behemoth (id:1)
+                        if(state.rides[targetIdx].id === 1) {
+                            document.getElementById('featured-wait-time').innerText = `${state.rides[targetIdx].wait} min`;
+                        }
+                        
+                        // Re-render if on rides view
+                        if(state.currentView === 'rides' && state.exploreMode === 'list') {
+                            const activeFilter = document.querySelector('.ride-filter.bg-goobi-900').dataset.filter;
+                            this.renderRides(activeFilter);
+                        }
+                    }
+                }, 8000); // Every 8 seconds
+            },
+
+            // --- DINING LOGIC ---
+            addToCart(name, price) {
+                state.diningCart.items.push({ name, price });
+                state.diningCart.total += price;
+                
+                // Update UI
+                const count = state.diningCart.items.length;
+                document.getElementById('cart-count').innerText = count;
+                document.getElementById('cart-total').innerText = `$${state.diningCart.total.toFixed(2)}`;
+                
+                // Show floating cart
+                const cartEl = document.getElementById('dining-cart');
+                cartEl.classList.remove('translate-y-32');
+                
+                this.showToast(`Added ${name} to order`, 'success');
+            },
+
+            checkoutDining() {
+                if(state.diningCart.items.length === 0) return;
+                this.showToast('Sending order to kitchen...', 'info');
+                setTimeout(() => {
+                    this.showToast('Order confirmed! Pick up at Coaster Cafe in 10 mins.', 'success');
+                    // Reset
+                    state.diningCart = { items: [], total: 0 };
+                    document.getElementById('cart-count').innerText = 0;
+                    document.getElementById('cart-total').innerText = `$0.00`;
+                    document.getElementById('dining-cart').classList.add('translate-y-32');
+                }, 1500);
+            },
+
+            // --- TICKETING & CHECKOUT LOGIC ---
+            updateTicketQty(type, change) {
+                const newVal = Math.max(0, state.tickets[type] + change);
+                state.tickets[type] = newVal;
+                document.getElementById(`qty-${type}`).innerText = newVal;
+                this.checkTicketStep1();
+            },
+
+            checkTicketStep1() {
+                const tDate = document.getElementById('t-date').value;
+                const totalQty = state.tickets.gen + state.tickets.fast;
+                const totalCost = (state.tickets.gen * state.tickets.prices.gen) + (state.tickets.fast * state.tickets.prices.fast);
+                
+                document.getElementById('t-total').innerText = `$${totalCost}`;
+                
+                const btnNext = document.getElementById('btn-next-t');
+                if (tDate && totalQty > 0) {
+                    btnNext.disabled = false;
+                    btnNext.className = "bg-goobi-900 text-white px-8 py-3 rounded-xl font-bold hover:shadow-lg hover:-translate-y-1 transition-all";
+                } else {
+                    btnNext.disabled = true;
+                    btnNext.className = "bg-slate-200 text-slate-400 px-8 py-3 rounded-xl font-bold transition-all";
+                }
+            },
+
+            goToTicketStep(step) {
+                const s1 = document.getElementById('t-step-1');
+                const s2 = document.getElementById('t-step-2');
+                const s3 = document.getElementById('t-step-3');
+                const prog = document.getElementById('tick-prog');
+
+                if (step === 1) {
+                    s1.style.transform = 'translateX(0)';
+                    s2.style.transform = 'translateX(100%)';
+                    s3.style.transform = 'translateX(100%)';
+                    prog.style.width = '33%';
+                    this.stopCheckoutTimer();
+                } else if (step === 2) {
+                    s1.style.transform = 'translateX(-100%)';
+                    s2.style.transform = 'translateX(0)';
+                    s3.style.transform = 'translateX(100%)';
+                    prog.style.width = '66%';
+                    
+                    const totalCost = (state.tickets.gen * state.tickets.prices.gen) + (state.tickets.fast * state.tickets.prices.fast);
+                    document.getElementById('pay-text').innerText = `Pay $${totalCost}`;
+                    
+                    this.startCheckoutTimer();
+                } else if (step === 3) {
+                    s1.style.transform = 'translateX(-100%)';
+                    s2.style.transform = 'translateX(-100%)';
+                    s3.style.transform = 'translateX(0)';
+                    prog.style.width = '100%';
+                    this.stopCheckoutTimer();
+                    
+                    setTimeout(() => {
+                        document.getElementById('success-icon').style.transform = 'scale(1)';
+                        document.getElementById('success-icon').style.transition = 'transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                    }, 100);
+                }
+            },
+
+            startCheckoutTimer() {
+                state.checkout.timeLeft = 600; // 10 mins
+                this.updateTimerDisplay();
+                
+                state.checkout.timer = setInterval(() => {
+                    state.checkout.timeLeft--;
+                    this.updateTimerDisplay();
+                    
+                    if (state.checkout.timeLeft <= 0) {
+                        this.stopCheckoutTimer();
+                        this.showToast('Reservation expired. Please try again.', 'error');
+                        this.goToTicketStep(1);
+                    }
+                }, 1000);
+            },
+
+            stopCheckoutTimer() {
+                if (state.checkout.timer) clearInterval(state.checkout.timer);
+            },
+
+            updateTimerDisplay() {
+                const m = Math.floor(state.checkout.timeLeft / 60);
+                const s = state.checkout.timeLeft % 60;
+                document.getElementById('t-timer').innerText = `${m}:${s.toString().padStart(2, '0')}`;
+            },
+
+            checkSecurityPhrase() {
+                const input = document.getElementById('t-phrase-input');
+                const btn = document.getElementById('btn-pay');
+                const totalCost = (state.tickets.gen * state.tickets.prices.gen) + (state.tickets.fast * state.tickets.prices.fast);
+                
+                if (input.value === state.checkout.phrase) {
+                    input.className = "w-full p-4 bg-green-50 border-2 border-green-500 rounded-xl mb-8 font-mono outline-none text-green-800 transition-colors";
+                    btn.disabled = false;
+                    btn.className = "w-full bg-goobi-accent text-goobi-950 py-4 rounded-xl font-black text-lg shadow-lg hover:bg-goobi-400 transition-all flex justify-center items-center";
+                    document.getElementById('pay-icon').className = "ph-bold ph-lock-key-open mr-2";
+                    document.getElementById('pay-text').innerText = `Pay $${totalCost} Now`;
+                } else {
+                    input.className = "w-full p-4 bg-white border-2 border-slate-200 rounded-xl mb-8 font-mono outline-none focus:border-goobi-500 focus:ring-2 focus:ring-goobi-500/20 transition-colors";
+                    btn.disabled = true;
+                    btn.className = "w-full bg-slate-200 text-slate-400 py-4 rounded-xl font-bold text-lg transition-all flex justify-center items-center";
+                    document.getElementById('pay-icon').className = "ph-bold ph-lock mr-2";
+                    document.getElementById('pay-text').innerText = "Verify to Pay";
+                }
+            },
+
+            processPayment() {
+                const btn = document.getElementById('btn-pay');
+                btn.disabled = true;
+                document.getElementById('pay-text').innerText = "Processing secure payment...";
+                document.getElementById('pay-icon').className = "ph-bold ph-spinner animate-spin mr-2";
+
+                setTimeout(() => {
+                    // Create digital passes for wallet
+                    const selectedDate = document.getElementById('t-date').value;
+                    const dateObj = new Date(selectedDate);
+                    const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                    
+                    // Add to wallet state
+                    for(let i=0; i<state.tickets.gen; i++) {
+                        state.wallet.push({ type: 'General Admission', date: formattedDate, id: this.generateID() });
+                    }
+                    for(let i=0; i<state.tickets.fast; i++) {
+                        state.wallet.push({ type: 'Fast Pass', date: formattedDate, id: this.generateID(), isPremium: true });
+                    }
+
+                    // Reset form & Notify badge
+                    document.getElementById('mobile-wallet-badge').classList.remove('hidden');
+                    
+                    this.goToTicketStep(3);
+                    
+                    // Cleanup for next time
+                    setTimeout(() => {
+                        state.tickets.gen = 0;
+                        state.tickets.fast = 0;
+                        document.getElementById('t-date').value = '';
+                        document.getElementById('t-phrase-input').value = '';
+                        this.updateTicketQty('gen', 0);
+                        this.updateTicketQty('fast', 0);
+                        document.getElementById('btn-pay').innerHTML = '<i class="ph-bold ph-lock mr-2" id="pay-icon"></i><span id="pay-text">Verify to Pay</span>';
+                    }, 1000);
+
+                }, 2000);
+            },
+
+            generateID() {
+                return 'GP-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+            },
+
+            // --- WALLET LOGIC ---
+            renderWallet() {
+                const empty = document.getElementById('wallet-empty');
+                const list = document.getElementById('wallet-passes');
+                
+                // Clear notification badge
+                document.getElementById('mobile-wallet-badge').classList.add('hidden');
+
+                if (state.wallet.length === 0) {
+                    empty.classList.remove('hidden');
+                    list.classList.add('hidden');
+                    return;
+                }
+
+                empty.classList.add('hidden');
+                list.classList.remove('hidden');
+                list.innerHTML = '';
+
+                state.wallet.forEach(pass => {
+                    const bgClass = pass.isPremium ? 'bg-gradient-to-r from-goobi-900 to-indigo-900 text-white' : 'bg-white border-2 border-goobi-200 text-slate-800';
+                    const iconColor = pass.isPremium ? 'text-goobi-accent' : 'text-goobi-500';
+                    const qrClass = pass.isPremium ? 'bg-white text-black' : 'bg-slate-100 text-slate-800';
+                    
+                    list.innerHTML += `
+                        <div class="rounded-3xl shadow-xl overflow-hidden ${bgClass} relative">
+                            <!-- Notch cuts -->
+                            <div class="absolute top-[80px] -left-4 w-8 h-8 rounded-full ${pass.isPremium ? 'bg-slate-50' : 'bg-slate-50 border-r-2 border-goobi-200'}"></div>
+                            <div class="absolute top-[80px] -right-4 w-8 h-8 rounded-full ${pass.isPremium ? 'bg-slate-50' : 'bg-slate-50 border-l-2 border-goobi-200'}"></div>
+                            
+                            <div class="p-6 border-b border-dashed ${pass.isPremium ? 'border-white/30' : 'border-slate-300'}">
+                                <div class="flex justify-between items-start mb-2">
+                                    <h4 class="font-black text-xl flex items-center">
+                                        ${pass.type}
+                                        ${pass.isPremium ? '<i class="ph-fill ph-star ml-2 text-amber-400"></i>' : ''}
+                                    </h4>
+                                    <i class="ph-fill ph-ticket text-3xl opacity-50"></i>
+                                </div>
+                                <p class="font-medium opacity-80">Valid: ${pass.date}</p>
+                            </div>
+                            <div class="p-8 flex flex-col items-center relative">
+                                <p class="text-[10px] uppercase font-bold tracking-widest mb-4 opacity-50">Scan at Turnstile</p>
+                                <div class="w-48 h-48 rounded-2xl flex items-center justify-center relative overflow-hidden ${qrClass}">
+                                    <i class="ph-bold ph-qr-code text-[120px]"></i>
+                                    <div class="scan-line"></div>
+                                </div>
+                                <p class="font-mono mt-4 font-bold tracking-widest">${pass.id}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+        };
+
+        // Boot App
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+
+    </script>
+</body>
+</html>
